@@ -18,6 +18,8 @@ import androidx.navigation.NavOptions
 import androidx.navigation.compose.navigation
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.mifos.mobile.feature.auth.emailVerification.emailVerificationDestination
+import org.mifos.mobile.feature.auth.emailVerification.navigateToEmailVerificationScreen
 import org.mifos.mobile.feature.auth.login.LoginRoute
 import org.mifos.mobile.feature.auth.login.loginDestination
 import org.mifos.mobile.feature.auth.login.navigateToLoginScreen
@@ -31,6 +33,7 @@ import org.mifos.mobile.feature.auth.registration.navigateToRegisterScreen
 import org.mifos.mobile.feature.auth.registration.registrationDestination
 import org.mifos.mobile.feature.auth.setNewPassword.navigateToSetPasswordScreen
 import org.mifos.mobile.feature.auth.setNewPassword.setPasswordDestination
+import org.mifos.mobile.feature.auth.uploadId.navigateToUploadIdScreen
 import org.mifos.mobile.feature.auth.uploadId.uploadIdDestination
 
 @Serializable
@@ -83,8 +86,13 @@ fun NavGraphBuilder.authenticationNavGraph(
         )
 
         privacyNoticeDestination(
-            onAcceptClick = {},
+            onAcceptClick = navController::navigateToEmailVerificationScreen,
             onDeclineClick = navController::navigateToLoginScreen,
+        )
+
+        emailVerificationDestination(
+            navigateToChangeEmail = navController::navigateToRegisterScreen,
+            navigateToNextScreen = navController::navigateToUploadIdScreen,
         )
     }
 }

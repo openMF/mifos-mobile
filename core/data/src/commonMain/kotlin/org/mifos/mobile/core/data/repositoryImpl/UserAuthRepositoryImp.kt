@@ -23,6 +23,7 @@ import org.mifos.mobile.core.data.util.extractErrorMessage
 import org.mifos.mobile.core.model.entity.UpdatePasswordPayload
 import org.mifos.mobile.core.model.entity.User
 import org.mifos.mobile.core.model.entity.payload.LoginPayload
+import org.mifos.mobile.core.model.entity.register.ConfirmClientUserPayload
 import org.mifos.mobile.core.model.entity.register.RegisterPayload
 import org.mifos.mobile.core.model.entity.register.UserVerify
 import org.mifos.mobile.core.network.DataManager
@@ -90,6 +91,28 @@ class UserAuthRepositoryImp(
         return withContext(ioDispatcher) {
             try {
                 val response = dataManager.registrationApi.verifyUser(userVerify)
+                DataState.Success(response.bodyAsText())
+            } catch (e: ClientRequestException) {
+                val errorMessage = extractErrorMessage(e.response)
+                DataState.Error(Exception(errorMessage), null)
+            } catch (e: IOException) {
+                DataState.Error(Exception("Network error", e), null)
+            } catch (e: ServerResponseException) {
+                DataState.Error(Exception("Server error", e), null)
+            }
+        }
+    }
+
+    override suspend fun confirmClientUser(
+        externalAuthenticationToken: String,
+    ): DataState<String> {
+        val payload = ConfirmClientUserPayload(
+            externalAuthenticationToken = externalAuthenticationToken,
+        ).toDto()
+
+        return withContext(ioDispatcher) {
+            try {
+                val response = dataManager.registrationApi.confirmClientUser(payload)
                 DataState.Success(response.bodyAsText())
             } catch (e: ClientRequestException) {
                 val errorMessage = extractErrorMessage(e.response)
