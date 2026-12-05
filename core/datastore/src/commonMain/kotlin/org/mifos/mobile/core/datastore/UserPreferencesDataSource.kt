@@ -19,11 +19,13 @@ import com.russhwolf.settings.serialization.encodeValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import okio.ByteString.Companion.encodeUtf8
 import org.mifos.mobile.core.datastore.model.AppSettings
+import org.mifos.mobile.core.datastore.model.PasscodeLockout
 import org.mifos.mobile.core.datastore.model.TimeBasedTheme
 import org.mifos.mobile.core.datastore.model.UserData
 import org.mifos.mobile.core.model.LanguageConfig
@@ -75,6 +77,8 @@ class UserPreferencesDataSource(
     val officeName = _userInfo.map { it.officeName }
 
     val passcode = _settingsInfo.map { it.passcode }
+
+    val passcodeLockout = _settingsInfo.map { it.passcodeLockout }.distinctUntilChanged()
 
     val observeLanguage: Flow<LanguageConfig>
         get() = _settingsInfo.map { it.language }
@@ -232,6 +236,16 @@ class UserPreferencesDataSource(
     suspend fun setPasscode(passcode: String) =
         withContext(dispatcher) {
             val newPreference = settings.getSettingsPreference().copy(passcode = passcode)
+            settings.putSettingsPreference(newPreference)
+            _settingsInfo.value = newPreference
+        }
+
+    suspend fun setPasscodeLockout(passcodeLockout: PasscodeLockout) =
+        withContext(dispatcher) {
+            val newPreference = settings.getSettingsPreference().copy(
+                failedPasscodeAttempts = passcodeLockout.failedAttempts,
+                passcodeLockedUntilEpochMillis = passcodeLockout.lockedUntilEpochMillis,
+            )
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
         }

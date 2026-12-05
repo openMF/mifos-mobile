@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.mifos.mobile.core.common.DataState
 import org.mifos.mobile.core.datastore.model.AppSettings
+import org.mifos.mobile.core.datastore.model.PasscodeLockout
 import org.mifos.mobile.core.datastore.model.TimeBasedTheme
 import org.mifos.mobile.core.datastore.model.UserData
 import org.mifos.mobile.core.model.LanguageConfig
@@ -45,6 +46,8 @@ interface UserPreferencesRepository {
 
     val passcode: Flow<String>
 
+    val passcodeLockout: Flow<PasscodeLockout>
+
     suspend fun updateToken(password: String): DataState<Unit>
 
     suspend fun updateTheme(theme: MifosThemeConfig): DataState<Unit>
@@ -68,6 +71,8 @@ interface UserPreferencesRepository {
     suspend fun setIsUnlocked(isUnlocked: Boolean)
 
     suspend fun setPasscode(passcode: String)
+
+    suspend fun setPasscodeLockout(passcodeLockout: PasscodeLockout)
 
     suspend fun setShowOnboarding(showOnboarding: Boolean)
 

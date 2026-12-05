@@ -23,4 +23,5 @@
 
     <string name="feature_passcode_authenticate">ഓതന്റിക്കേഷൻ കോഡ് നൽകുക</string>
     <string name="feature_passcode_authenticate_tip">നിങ്ങളുടെ പ്രവർത്തനം പൂർത്തിയാക്കാൻ 4-അക്ക ഓതന്റിക്കേഷൻ കോഡ് നൽകി ഇത് നിങ്ങളാണെന്ന് സ്ഥിരീകരിക്കുക</string>
+    <string name="feature_passcode_locked_out">വളരെയധികം പരാജയപ്പെട്ട ശ്രമങ്ങൾ. %1$s കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.</string>
 </resources>
