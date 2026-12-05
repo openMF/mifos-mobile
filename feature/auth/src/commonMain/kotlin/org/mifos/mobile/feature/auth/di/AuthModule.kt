@@ -11,6 +11,7 @@ package org.mifos.mobile.feature.auth.di
 
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import org.mifos.mobile.feature.auth.emailVerification.EmailVerificationViewModel
 import org.mifos.mobile.feature.auth.login.LoginViewModel
 import org.mifos.mobile.feature.auth.otpAuthentication.OtpAuthenticationViewModel
 import org.mifos.mobile.feature.auth.recoverPassword.RecoverPasswordViewModel
@@ -21,6 +22,7 @@ import org.mifos.mobile.feature.auth.uploadId.UploadIdViewModel
 val AuthModule = module {
     viewModelOf(::LoginViewModel)
     viewModelOf(::RegistrationViewModel)
+    viewModelOf(::EmailVerificationViewModel)
     viewModelOf(::UploadIdViewModel)
     viewModelOf(::OtpAuthenticationViewModel)
     viewModelOf(::SetPasswordViewModel)

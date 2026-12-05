@@ -24,6 +24,7 @@ import org.mifos.mobile.core.network.dto.loanAccount.LoanWithAssociationsRespons
 import org.mifos.mobile.core.network.dto.notification.NotificationUserDetailResponseDto
 import org.mifos.mobile.core.network.dto.payloads.BeneficiaryCreatePayloadDto
 import org.mifos.mobile.core.network.dto.payloads.BeneficiaryUpdatePayloadDto
+import org.mifos.mobile.core.network.dto.payloads.ConfirmClientUserPayloadDto
 import org.mifos.mobile.core.network.dto.payloads.GuarantorApplicationPayloadDto
 import org.mifos.mobile.core.network.dto.payloads.LoanAccountApplicationPayloadDto
 import org.mifos.mobile.core.network.dto.payloads.LoanWithdrawPayloadDto
@@ -207,6 +208,8 @@ open class BaseFakeUserDetailsService : UserDetailsService {
 open class BaseFakeRegistrationService : RegistrationService {
     override suspend fun registerUser(registerPayload: RegisterPayloadDto?): HttpResponse = error("Not implemented")
     override suspend fun verifyUser(userVerify: UserVerifyPayloadDto?): HttpResponse = error("Not implemented")
+    override suspend fun confirmClientUser(payload: ConfirmClientUserPayloadDto): HttpResponse =
+        error("Not implemented")
 }
 
 open class BaseFakeShareAccountService : ShareAccountService {
