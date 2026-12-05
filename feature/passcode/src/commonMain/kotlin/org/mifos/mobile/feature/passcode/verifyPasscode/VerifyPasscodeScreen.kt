@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
@@ -38,9 +39,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mifos_mobile.feature.passcode.generated.resources.Res
 import mifos_mobile.feature.passcode.generated.resources.feature_passcode_authenticate
 import mifos_mobile.feature.passcode.generated.resources.feature_passcode_authenticate_tip
+import mifos_mobile.feature.passcode.generated.resources.feature_passcode_locked_out
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
+import org.mifos.mobile.core.common.utils.toCountdownText
 import org.mifos.mobile.core.designsystem.component.MifosScaffold
 import org.mifos.mobile.core.designsystem.icon.MifosIcons
 import org.mifos.mobile.core.designsystem.theme.DesignToken
@@ -49,6 +52,9 @@ import org.mifos.mobile.core.designsystem.theme.MifosTypography
 import org.mifos.mobile.core.ui.component.MifosPoweredCard
 import org.mifos.mobile.core.ui.utils.EventsEffect
 import template.core.base.designsystem.theme.KptTheme
+import kotlin.time.Duration.Companion.seconds
+
+private const val DISABLED_KEYBOARD_ALPHA = 0.4f
 
 @Composable
 internal fun VerifyPasscodeScreen(
@@ -118,12 +124,24 @@ private fun VerifyPasscodeScreenContent(
 
                 Spacer(modifier = Modifier.height(KptTheme.spacing.sm))
 
-                Text(
-                    text = stringResource(Res.string.feature_passcode_authenticate_tip),
-                    style = MifosTypography.bodySmall,
-                    color = KptTheme.colorScheme.secondary,
-                    textAlign = TextAlign.Center,
-                )
+                if (state.isLockedOut) {
+                    Text(
+                        text = stringResource(
+                            Res.string.feature_passcode_locked_out,
+                            state.remainingLockout.toCountdownText(),
+                        ),
+                        style = MifosTypography.bodySmall,
+                        color = KptTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(Res.string.feature_passcode_authenticate_tip),
+                        style = MifosTypography.bodySmall,
+                        color = KptTheme.colorScheme.secondary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(KptTheme.spacing.xl))
 
@@ -164,6 +182,7 @@ private fun VerifyPasscodeScreenContent(
                 onBackspaceClick = { onAction(VerifyPasscodeAction.OnBackspaceClick) },
                 onSendClick = { onAction(VerifyPasscodeAction.OnContinueClick) },
                 isSendEnabled = state.filledDots == state.maxDigits,
+                enabled = !state.isLockedOut,
             )
         }
     }
@@ -176,6 +195,7 @@ fun NumericKeyboard(
     onSendClick: () -> Unit,
     isSendEnabled: Boolean,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val layout = listOf(
         listOf(PasscodeKey.Digit("1"), PasscodeKey.Digit("2"), PasscodeKey.Digit("3")),
@@ -187,6 +207,7 @@ fun NumericKeyboard(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else DISABLED_KEYBOARD_ALPHA)
             .background(KptTheme.colorScheme.surface)
             .padding(KptTheme.spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -204,6 +225,7 @@ fun NumericKeyboard(
                             digit = key.number,
                             letters = getLettersForDigit(key.number),
                             onClick = { onDigitClick(key.number) },
+                            enabled = enabled,
                         )
 
                         PasscodeKey.Backspace -> KeyButton(
@@ -216,6 +238,7 @@ fun NumericKeyboard(
                                 )
                             },
                             onClick = onBackspaceClick,
+                            enabled = enabled,
                         )
 
                         PasscodeKey.Send -> KeyButton(
@@ -228,7 +251,7 @@ fun NumericKeyboard(
                                 )
                             },
                             onClick = onSendClick,
-                            enabled = isSendEnabled,
+                            enabled = enabled && isSendEnabled,
                         )
                     }
                 }
@@ -277,6 +300,7 @@ fun DigitKeyButton(
     digit: String,
     letters: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Box(
@@ -285,7 +309,7 @@ fun DigitKeyButton(
             .height(DesignToken.sizes.boxDp41)
             .clip(DesignToken.shapes.dp100)
             .background(KptTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick, enabled = enabled),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -320,6 +344,17 @@ private fun Passcode_Preview() {
     MifosMobileTheme {
         VerifyPasscodeScreenContent(
             state = VerifyPasscodeState(),
+            onAction = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun PasscodeLockedOut_Preview() {
+    MifosMobileTheme {
+        VerifyPasscodeScreenContent(
+            state = VerifyPasscodeState(remainingLockout = 30.seconds),
             onAction = {},
         )
     }

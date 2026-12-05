@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.mifos.mobile.core.common.DataState
 import org.mifos.mobile.core.datastore.model.AppSettings
+import org.mifos.mobile.core.datastore.model.PasscodeLockout
 import org.mifos.mobile.core.datastore.model.TimeBasedTheme
 import org.mifos.mobile.core.datastore.model.UserData
 import org.mifos.mobile.core.model.LanguageConfig
@@ -81,6 +82,9 @@ class UserPreferencesRepositoryImpl(
 
     override val passcode: Flow<String>
         get() = preferenceManager.passcode
+
+    override val passcodeLockout: Flow<PasscodeLockout>
+        get() = preferenceManager.passcodeLockout
 
     override suspend fun updateToken(password: String): DataState<Unit> {
         return try {
@@ -185,6 +189,10 @@ class UserPreferencesRepositoryImpl(
 
     override suspend fun setPasscode(passcode: String) {
         preferenceManager.setPasscode(passcode)
+    }
+
+    override suspend fun setPasscodeLockout(passcodeLockout: PasscodeLockout) {
+        preferenceManager.setPasscodeLockout(passcodeLockout)
     }
 
     override suspend fun setSelectedServices(selectedServices: Set<String>?) {

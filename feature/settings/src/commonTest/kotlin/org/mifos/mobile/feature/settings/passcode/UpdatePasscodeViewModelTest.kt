@@ -1,0 +1,160 @@
+/*
+ * Copyright 2026 Mifos Initiative
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * See https://github.com/openMF/mobile-mobile/blob/master/LICENSE.md
+ */
+package org.mifos.mobile.feature.settings.passcode
+
+import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import mifos_mobile.feature.settings.generated.resources.Res
+import mifos_mobile.feature.settings.generated.resources.feature_settings_passcode_old_passcode_error
+import org.mifos.mobile.core.datastore.UserPreferencesDataSource
+import org.mifos.mobile.core.datastore.UserPreferencesRepository
+import org.mifos.mobile.core.datastore.UserPreferencesRepositoryImpl
+import org.mifos.mobile.core.datastore.model.PasscodeLockout
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+/** Verifies that changing the passcode is protected by the passcode lockout. */
+internal class UpdatePasscodeViewModelTest {
+    private val testDispatcher = StandardTestDispatcher()
+    private val clock = object : Clock {
+        override fun now(): Instant = START + testDispatcher.scheduler.currentTime.milliseconds
+    }
+    private lateinit var repository: UserPreferencesRepository
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+        repository = UserPreferencesRepositoryImpl(
+            preferenceManager = UserPreferencesDataSource(MapSettings(), testDispatcher),
+            unconfinedDispatcher = testDispatcher,
+        )
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    /** Does not reveal whether the old passcode is correct while it is being typed. */
+    @Test
+    fun givenWrongOldPasscode_whenTyped_thenMismatchIsNotRevealed() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(PasscodeAction.OnOldPasscodeChange(WRONG_PASSCODE))
+        advanceTimeBy(1.seconds)
+        runCurrent()
+
+        assertNull(viewModel.stateFlow.value.oldPasscodeError)
+        assertEquals(PasscodeLockout.NONE, storedLockout())
+    }
+
+    /** Records a failed attempt when a wrong old passcode is submitted. */
+    @Test
+    fun givenWrongOldPasscode_whenSubmitted_thenFailedAttemptIsRecorded() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+
+        viewModel.submit(oldPasscode = WRONG_PASSCODE)
+
+        assertEquals(
+            Res.string.feature_settings_passcode_old_passcode_error,
+            viewModel.stateFlow.value.oldPasscodeError,
+        )
+        assertEquals(1, storedLockout().failedAttempts)
+        assertEquals(PASSCODE, repository.passcode.first())
+    }
+
+    /** Blocks submitting, even with the correct passcode, once the limit is reached. */
+    @Test
+    fun givenWrongOldPasscode_whenLimitIsReached_thenSubmitIsBlocked() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+
+        repeat(PasscodeLockout.MAX_FAILED_ATTEMPTS) { viewModel.submit(oldPasscode = WRONG_PASSCODE) }
+
+        assertTrue(viewModel.stateFlow.value.isLockedOut)
+        assertEquals(30.seconds, viewModel.stateFlow.value.remainingLockout)
+
+        viewModel.submit(oldPasscode = PASSCODE)
+
+        assertNull(viewModel.stateFlow.value.dialogState)
+        assertEquals(PASSCODE, repository.passcode.first())
+    }
+
+    /** Shares the lockout applied on the passcode verification screen. */
+    @Test
+    fun givenLockoutFromVerification_whenScreenIsOpened_thenSubmitIsBlocked() = runTest(testDispatcher) {
+        repository.setPasscodeLockout(
+            PasscodeLockout(
+                failedAttempts = PasscodeLockout.MAX_FAILED_ATTEMPTS,
+                lockedUntilEpochMillis = (START + 30.seconds).toEpochMilliseconds(),
+            ),
+        )
+        val viewModel = createViewModel()
+
+        viewModel.submit(oldPasscode = PASSCODE)
+
+        assertTrue(viewModel.stateFlow.value.isLockedOut)
+        assertEquals(PASSCODE, repository.passcode.first())
+    }
+
+    /** Updates the passcode and clears failed attempts when the old passcode is correct. */
+    @Test
+    fun givenCorrectOldPasscode_whenSubmitted_thenPasscodeIsUpdatedAndAttemptsAreReset() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        viewModel.submit(oldPasscode = WRONG_PASSCODE)
+
+        viewModel.submit(oldPasscode = PASSCODE)
+
+        assertIs<PasscodeState.DialogState.Shown>(viewModel.stateFlow.value.dialogState)
+        assertEquals(NEW_PASSCODE, repository.passcode.first())
+        assertEquals(PasscodeLockout.NONE, storedLockout())
+    }
+
+    private suspend fun createViewModel(): UpdatePasscodeViewModel {
+        repository.setPasscode(PASSCODE)
+        return UpdatePasscodeViewModel(repository, clock).also {
+            testDispatcher.scheduler.runCurrent()
+        }
+    }
+
+    private fun UpdatePasscodeViewModel.submit(oldPasscode: String) {
+        trySendAction(PasscodeAction.OnOldPasscodeChange(oldPasscode))
+        trySendAction(PasscodeAction.OnNewPasscodeChange(NEW_PASSCODE))
+        trySendAction(PasscodeAction.OnConfirmPasscodeChange(NEW_PASSCODE))
+        trySendAction(PasscodeAction.SubmitClick)
+        testDispatcher.scheduler.runCurrent()
+    }
+
+    private fun storedLockout(): PasscodeLockout = repository.settingsInfo.value.passcodeLockout
+
+    private companion object {
+        const val PASSCODE = "1234"
+        const val WRONG_PASSCODE = "0000"
+        const val NEW_PASSCODE = "5678"
+        val START = Instant.fromEpochMilliseconds(1_700_000_000_000)
+    }
+}

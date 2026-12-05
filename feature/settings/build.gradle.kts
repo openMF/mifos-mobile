@@ -28,5 +28,10 @@ kotlin {
             implementation(projects.core.datastore)
             implementation(projects.coreBase.platform)
         }
+
+        commonTest.dependencies {
+            implementation(libs.multiplatform.settings)
+            implementation(libs.multiplatform.settings.test)
+        }
     }
 }

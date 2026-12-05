@@ -12,6 +12,7 @@ package org.mifos.mobile.feature.settings.passcode
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mifos_mobile.feature.settings.generated.resources.Res
@@ -23,7 +24,10 @@ import mifos_mobile.feature.settings.generated.resources.feature_settings_passco
 import mifos_mobile.feature.settings.generated.resources.feature_settings_passcode_updated_successfully
 import org.jetbrains.compose.resources.StringResource
 import org.mifos.mobile.core.datastore.UserPreferencesRepository
+import org.mifos.mobile.core.datastore.model.PasscodeLockout
 import org.mifos.mobile.core.ui.utils.BaseViewModel
+import kotlin.time.Clock
+import kotlin.time.Duration
 
 /**
  * ViewModel for the "Update Passcode" screen.
@@ -33,20 +37,39 @@ import org.mifos.mobile.core.ui.utils.BaseViewModel
  * fetch the current passcode and set the new one, and communicates with the UI
  * through a UDF (Unidirectional Data Flow) pattern.
  *
+ * Wrong old passcodes count towards the same [PasscodeLockout] as the passcode verification
+ * screen, so this screen cannot be used to guess the passcode either.
+ *
  * @param userPreferencesRepository The repository for accessing user preferences,
  *   including the stored passcode.
+ * @param clock Time source used to apply and count down passcode lockouts.
  */
 internal class UpdatePasscodeViewModel(
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val clock: Clock,
 ) :
     BaseViewModel<PasscodeState, PasscodeEvent, PasscodeAction>(
         initialState = PasscodeState(),
     ) {
+
+    /** Latest lockout state, updated as soon as a wrong old passcode is submitted. */
+    private var passcodeLockout = PasscodeLockout.NONE
+
     init {
         // Observes the current passcode from the repository and updates the state.
         viewModelScope.launch {
             userPreferencesRepository.passcode.collect {
                 trySendAction(PasscodeAction.Internal.CurrentPasscodeReceived(it))
+            }
+        }
+
+        // Observes the persisted lockout and counts it down so the UI can show the remaining time.
+        viewModelScope.launch {
+            userPreferencesRepository.passcodeLockout.collectLatest { lockout ->
+                passcodeLockout = lockout
+                lockout.countdown(clock).collect { remaining ->
+                    mutableStateFlow.update { it.copy(remainingLockout = remaining) }
+                }
             }
         }
     }
@@ -113,7 +136,10 @@ internal class UpdatePasscodeViewModel(
     }
 
     /**
-     * Validates the old passcode against several criteria.
+     * Validates the format of the old passcode.
+     *
+     * Whether it matches the stored passcode is only checked on submit by [verifyOldPasscode],
+     * so that every guess counts towards the passcode lockout.
      * @param passcode The passcode string to validate.
      * @return A [StringResource] with an error message, or null if validation passes.
      */
@@ -121,9 +147,29 @@ internal class UpdatePasscodeViewModel(
         passcode.isEmpty() -> Res.string.feature_settings_passcode_empty_error
         passcode.length != 4 -> Res.string.feature_settings_passcode_length_error
         passcode.any { it.isLetter() } -> Res.string.feature_settings_passcode_invalid_error
-        passcode != state.currentPasscode -> Res.string.feature_settings_passcode_old_passcode_error
         else -> null
     }
+
+    /**
+     * Checks the old passcode against the stored passcode and records a failed attempt
+     * if it does not match.
+     * @param passcode The old passcode entered by the user.
+     * @return A [StringResource] with an error message, or null if the passcode matches.
+     */
+    private fun verifyOldPasscode(passcode: String): StringResource? {
+        if (passcode == state.currentPasscode) return null
+
+        val lockout = passcodeLockout.afterFailedAttempt(clock.now())
+        passcodeLockout = lockout
+        viewModelScope.launch {
+            userPreferencesRepository.setPasscodeLockout(lockout)
+        }
+        return Res.string.feature_settings_passcode_old_passcode_error
+    }
+
+    /** Whether passcode entry is currently blocked because of too many wrong entries. */
+    private fun isLockedOut(): Boolean =
+        passcodeLockout.remainingLockout(clock.now()).isPositive()
 
     /**
      * Validates the new passcode against several criteria.
@@ -228,10 +274,14 @@ internal class UpdatePasscodeViewModel(
 
     /**
      * Validates all fields immediately, typically triggered by the submit button click.
-     * If all validations pass, it proceeds to [handleSubmitClick].
+     * If all validations pass, it proceeds to [handleSubmitClick]. Does nothing while
+     * passcode entry is locked out.
      */
     private fun validateSubmitClick() {
+        if (isLockedOut()) return
+
         val oldPasscodeError = validateOldPasscode(state.oldPasscode)
+            ?: verifyOldPasscode(state.oldPasscode)
         val newPasscodeError = validateNewPasscode(state.newPasscode)
         val confirmPasscodeError = validateConfirmPasscode(state.confirmPasscode, state.newPasscode)
 
@@ -250,13 +300,18 @@ internal class UpdatePasscodeViewModel(
 
     /**
      * Sets the dialog state to loading and initiates the process of saving the new passcode
-     * to the repository.
+     * to the repository. Clears any failed attempts, as the old passcode was entered correctly.
      */
     private fun handleSubmitClick() {
         mutableStateFlow.update {
             it.copy(dialogState = PasscodeState.DialogState.Loading)
         }
+        val hadFailedAttempts = passcodeLockout != PasscodeLockout.NONE
+        passcodeLockout = PasscodeLockout.NONE
         viewModelScope.launch {
+            if (hadFailedAttempts) {
+                userPreferencesRepository.setPasscodeLockout(PasscodeLockout.NONE)
+            }
             userPreferencesRepository.setPasscode(
                 state.newPasscode,
             )
@@ -320,6 +375,7 @@ internal class UpdatePasscodeViewModel(
  * @property isNewPasscodeVisible Toggles the visibility of the new passcode.
  * @property isConfirmPasscodeVisible Toggles the visibility of the confirm passcode.
  * @property dialogState The current state of the dialog (loading, shown, or hidden).
+ * @property remainingLockout How long passcode entry stays blocked after too many wrong entries.
  */
 internal data class PasscodeState(
     internal val currentPasscode: String = "",
@@ -336,7 +392,12 @@ internal data class PasscodeState(
     val isNewPasscodeVisible: Boolean = false,
     val isConfirmPasscodeVisible: Boolean = false,
     val dialogState: DialogState? = null,
+    val remainingLockout: Duration = Duration.ZERO,
 ) {
+    /** Whether passcode entry is currently blocked. */
+    val isLockedOut: Boolean
+        get() = remainingLockout.isPositive()
+
     /**
      * Represents the state of any dialogs shown on the screen, such as a loading
      * indicator or a success message.

@@ -119,6 +119,7 @@
     <string name="feature_settings_passcode_invalid_error">പാസ്‌കോഡിൽ അക്ഷരങ്ങൾ അടങ്ങിയിരിക്കരുത്.</string>
     <string name="feature_settings_passcode_confirm_error">പുതിയതും സ്ഥിരീകരിച്ചതുമായ പാസ്‌കോഡ് ഒന്നായിരിക്കണം.</string>
     <string name="feature_settings_passcode_old_passcode_error">പഴയ പാസ്‌കോഡ് സാധുവായതായിരിക്കണം.</string>
+    <string name="feature_settings_passcode_locked_out">വളരെയധികം പരാജയപ്പെട്ട ശ്രമങ്ങൾ. %1$s കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="feature_settings_passcode_updated_successfully">പാസ്‌കോഡ് വിജയകരമായി അപ്‌ഡേറ്റ് ചെയ്തു.</string>
     <string name="feature_settings_passcode_updated_message">ആപ്പ് സേവനങ്ങൾ ഉപയോഗിക്കുന്നതിന് നിങ്ങൾ പുതിയ പാസ്‌കോഡ് നൽകേണ്ടതുണ്ട്.</string>
     <string name="feature_settings_next">അടുത്തത്</string>
