@@ -34,6 +34,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -43,8 +45,12 @@ import kotlin.time.Instant
 /** Verifies passcode verification and its brute-force lockout. */
 internal class VerifyPasscodeViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
+
+    /** Change of the device clock, e.g. by the user or a network time correction. */
+    private var clockAdjustment = Duration.ZERO
     private val clock = object : Clock {
-        override fun now(): Instant = START + testDispatcher.scheduler.currentTime.milliseconds
+        override fun now(): Instant =
+            START + testDispatcher.scheduler.currentTime.milliseconds + clockAdjustment
     }
     private val settings = MapSettings()
     private lateinit var repository: UserPreferencesRepository
@@ -141,6 +147,25 @@ internal class VerifyPasscodeViewModelTest {
         assertEquals(25.seconds, reopened.stateFlow.value.remainingLockout)
         reopened.enterPasscode(PASSCODE)
         assertEquals(0, reopened.stateFlow.value.filledDots)
+    }
+
+    /** Accepts input once the lockout is shown as over, even if the clock is changed back again. */
+    @Test
+    fun givenClockMovedBackwardsDuringLockout_whenClockIsCorrected_thenInputIsAccepted() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        val events = collectEvents(viewModel)
+        repeat(PasscodeLockout.MAX_FAILED_ATTEMPTS) { viewModel.enterPasscode(WRONG_PASSCODE) }
+
+        clockAdjustment = -1.hours
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertFalse(viewModel.stateFlow.value.isLockedOut)
+
+        clockAdjustment = Duration.ZERO
+        viewModel.enterPasscode(PASSCODE)
+
+        assertEquals(listOf<VerifyPasscodeEvent>(VerifyPasscodeEvent.PasscodeAccepted), events)
+        assertEquals(PasscodeLockout.NONE, storedLockout())
     }
 
     private suspend fun createViewModel(): VerifyPasscodeViewModel {

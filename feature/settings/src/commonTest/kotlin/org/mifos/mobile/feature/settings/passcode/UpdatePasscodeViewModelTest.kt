@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import mifos_mobile.feature.settings.generated.resources.Res
+import mifos_mobile.feature.settings.generated.resources.feature_settings_passcode_confirm_error
 import mifos_mobile.feature.settings.generated.resources.feature_settings_passcode_old_passcode_error
 import org.mifos.mobile.core.datastore.UserPreferencesDataSource
 import org.mifos.mobile.core.datastore.UserPreferencesRepository
@@ -29,10 +30,13 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -41,8 +45,12 @@ import kotlin.time.Instant
 /** Verifies that changing the passcode is protected by the passcode lockout. */
 internal class UpdatePasscodeViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
+
+    /** Change of the device clock, e.g. by the user or a network time correction. */
+    private var clockAdjustment = Duration.ZERO
     private val clock = object : Clock {
-        override fun now(): Instant = START + testDispatcher.scheduler.currentTime.milliseconds
+        override fun now(): Instant =
+            START + testDispatcher.scheduler.currentTime.milliseconds + clockAdjustment
     }
     private lateinit var repository: UserPreferencesRepository
 
@@ -134,6 +142,59 @@ internal class UpdatePasscodeViewModelTest {
         assertEquals(PasscodeLockout.NONE, storedLockout())
     }
 
+    /** Clears failed attempts when the old passcode is correct, even if the new one is invalid. */
+    @Test
+    fun givenCorrectOldPasscodeAndInvalidNewPasscode_whenSubmitted_thenAttemptsAreReset() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        viewModel.submit(oldPasscode = WRONG_PASSCODE)
+
+        viewModel.submit(oldPasscode = PASSCODE, confirmPasscode = WRONG_PASSCODE)
+
+        assertNull(viewModel.stateFlow.value.oldPasscodeError)
+        assertEquals(
+            Res.string.feature_settings_passcode_confirm_error,
+            viewModel.stateFlow.value.confirmPasscodeError,
+        )
+        assertEquals(PasscodeLockout.NONE, storedLockout())
+        assertEquals(PASSCODE, repository.passcode.first())
+    }
+
+    /** Keeps the mismatch error when the old passcode is typed last and submitted right away. */
+    @Test
+    fun givenOldPasscodeTypedLast_whenSubmittedRightAway_thenMismatchErrorIsKept() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+
+        viewModel.trySendAction(PasscodeAction.OnNewPasscodeChange(NEW_PASSCODE))
+        viewModel.trySendAction(PasscodeAction.OnConfirmPasscodeChange(NEW_PASSCODE))
+        viewModel.trySendAction(PasscodeAction.OnOldPasscodeChange(WRONG_PASSCODE))
+        viewModel.trySendAction(PasscodeAction.SubmitClick)
+        advanceTimeBy(1.seconds)
+        runCurrent()
+
+        assertEquals(
+            Res.string.feature_settings_passcode_old_passcode_error,
+            viewModel.stateFlow.value.oldPasscodeError,
+        )
+    }
+
+    /** Accepts a submit once the lockout is shown as over, even if the clock is changed back again. */
+    @Test
+    fun givenClockMovedBackwardsDuringLockout_whenClockIsCorrected_thenSubmitIsAccepted() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        repeat(PasscodeLockout.MAX_FAILED_ATTEMPTS) { viewModel.submit(oldPasscode = WRONG_PASSCODE) }
+
+        clockAdjustment = -1.hours
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertFalse(viewModel.stateFlow.value.isLockedOut)
+
+        clockAdjustment = Duration.ZERO
+        viewModel.submit(oldPasscode = PASSCODE)
+
+        assertEquals(NEW_PASSCODE, repository.passcode.first())
+        assertEquals(PasscodeLockout.NONE, storedLockout())
+    }
+
     private suspend fun createViewModel(): UpdatePasscodeViewModel {
         repository.setPasscode(PASSCODE)
         return UpdatePasscodeViewModel(repository, clock).also {
@@ -141,10 +202,13 @@ internal class UpdatePasscodeViewModelTest {
         }
     }
 
-    private fun UpdatePasscodeViewModel.submit(oldPasscode: String) {
+    private fun UpdatePasscodeViewModel.submit(
+        oldPasscode: String,
+        confirmPasscode: String = NEW_PASSCODE,
+    ) {
         trySendAction(PasscodeAction.OnOldPasscodeChange(oldPasscode))
         trySendAction(PasscodeAction.OnNewPasscodeChange(NEW_PASSCODE))
-        trySendAction(PasscodeAction.OnConfirmPasscodeChange(NEW_PASSCODE))
+        trySendAction(PasscodeAction.OnConfirmPasscodeChange(confirmPasscode))
         trySendAction(PasscodeAction.SubmitClick)
         testDispatcher.scheduler.runCurrent()
     }

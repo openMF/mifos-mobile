@@ -132,7 +132,8 @@ internal class VerifyPasscodeViewModel(
                 }
             } else {
                 passcodeBuilder.clear()
-                val lockout = passcodeLockout.afterFailedAttempt(clock.now())
+                val now = clock.now()
+                val lockout = passcodeLockout.afterFailedAttempt(now)
                 passcodeLockout = lockout
                 viewModelScope.launch {
                     userPreferencesRepository.setPasscodeLockout(lockout)
@@ -142,15 +143,20 @@ internal class VerifyPasscodeViewModel(
                         passcode = "",
                         filledDots = 0,
                         passcodeError = true,
+                        remainingLockout = lockout.remainingLockout(now),
                     )
                 }
             }
         }
     }
 
-    /** Whether passcode entry is currently blocked because of too many wrong entries. */
-    private fun isLockedOut(): Boolean =
-        passcodeLockout.remainingLockout(clock.now()).isPositive()
+    /**
+     * Whether passcode entry is currently blocked because of too many wrong entries.
+     *
+     * Follows the displayed countdown rather than the stored end of the lockout, so input is
+     * never ignored while the keypad is shown as enabled, even if the device clock was changed.
+     */
+    private fun isLockedOut(): Boolean = state.isLockedOut
 
     /**
      * Updates the state with current input:

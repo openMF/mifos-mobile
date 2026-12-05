@@ -159,17 +159,23 @@ internal class UpdatePasscodeViewModel(
     private fun verifyOldPasscode(passcode: String): StringResource? {
         if (passcode == state.currentPasscode) return null
 
-        val lockout = passcodeLockout.afterFailedAttempt(clock.now())
+        val now = clock.now()
+        val lockout = passcodeLockout.afterFailedAttempt(now)
         passcodeLockout = lockout
+        mutableStateFlow.update { it.copy(remainingLockout = lockout.remainingLockout(now)) }
         viewModelScope.launch {
             userPreferencesRepository.setPasscodeLockout(lockout)
         }
         return Res.string.feature_settings_passcode_old_passcode_error
     }
 
-    /** Whether passcode entry is currently blocked because of too many wrong entries. */
-    private fun isLockedOut(): Boolean =
-        passcodeLockout.remainingLockout(clock.now()).isPositive()
+    /**
+     * Whether passcode entry is currently blocked because of too many wrong entries.
+     *
+     * Follows the displayed countdown rather than the stored end of the lockout, so a submit is
+     * never ignored while the button is shown as enabled, even if the device clock was changed.
+     */
+    private fun isLockedOut(): Boolean = state.isLockedOut
 
     /**
      * Validates the new passcode against several criteria.
@@ -274,11 +280,15 @@ internal class UpdatePasscodeViewModel(
 
     /**
      * Validates all fields immediately, typically triggered by the submit button click.
-     * If all validations pass, it proceeds to [handleSubmitClick]. Does nothing while
-     * passcode entry is locked out.
+     * If all validations pass, it proceeds to [handleSubmitClick]. A correct old passcode clears
+     * the failed attempts even if the new passcode is invalid. Does nothing while passcode entry
+     * is locked out.
      */
     private fun validateSubmitClick() {
         if (isLockedOut()) return
+
+        // A pending check of the field typed last would otherwise replace the errors set here.
+        validationJob?.cancel()
 
         val oldPasscodeError = validateOldPasscode(state.oldPasscode)
             ?: verifyOldPasscode(state.oldPasscode)
@@ -295,6 +305,22 @@ internal class UpdatePasscodeViewModel(
 
         if (oldPasscodeError == null && newPasscodeError == null && confirmPasscodeError == null) {
             handleSubmitClick()
+        } else if (oldPasscodeError == null) {
+            // The old passcode is correct, only the new one is invalid.
+            clearFailedAttempts()
+        }
+    }
+
+    /**
+     * Clears any failed attempts, as the old passcode was entered correctly.
+     * @return The job saving the cleared lockout, or null if there were no failed attempts.
+     */
+    private fun clearFailedAttempts(): Job? {
+        if (passcodeLockout == PasscodeLockout.NONE) return null
+
+        passcodeLockout = PasscodeLockout.NONE
+        return viewModelScope.launch {
+            userPreferencesRepository.setPasscodeLockout(PasscodeLockout.NONE)
         }
     }
 
@@ -306,12 +332,10 @@ internal class UpdatePasscodeViewModel(
         mutableStateFlow.update {
             it.copy(dialogState = PasscodeState.DialogState.Loading)
         }
-        val hadFailedAttempts = passcodeLockout != PasscodeLockout.NONE
-        passcodeLockout = PasscodeLockout.NONE
+        val clearingFailedAttempts = clearFailedAttempts()
         viewModelScope.launch {
-            if (hadFailedAttempts) {
-                userPreferencesRepository.setPasscodeLockout(PasscodeLockout.NONE)
-            }
+            // Both rewrite the whole app settings, so they are saved one after the other.
+            clearingFailedAttempts?.join()
             userPreferencesRepository.setPasscode(
                 state.newPasscode,
             )
