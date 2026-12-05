@@ -12,6 +12,7 @@ package org.mifos.mobile.feature.settings.passcode
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -195,6 +196,47 @@ internal class UpdatePasscodeViewModelTest {
         assertEquals(PasscodeLockout.NONE, storedLockout())
     }
 
+    /** Keeps counting from the latest wrong old passcode when saving an earlier one takes longer. */
+    @Test
+    fun givenSlowLockoutSaves_whenWrongOldPasscodesAreSubmitted_thenLatestLockoutIsKept() = runTest(testDispatcher) {
+        repository = SlowLockoutSaveRepository(repository, saveDurations = listOf(2.seconds, 1.seconds))
+        val viewModel = createViewModel()
+        repeat(PasscodeLockout.MAX_FAILED_ATTEMPTS - 1) { viewModel.submit(oldPasscode = WRONG_PASSCODE) }
+
+        // Only the first wrong old passcode is saved so far.
+        advanceTimeBy(2.seconds)
+        runCurrent()
+        viewModel.submit(oldPasscode = WRONG_PASSCODE)
+
+        assertEquals(30.seconds, viewModel.stateFlow.value.remainingLockout)
+
+        advanceTimeBy(1.seconds)
+        runCurrent()
+
+        assertEquals(29.seconds, viewModel.stateFlow.value.remainingLockout)
+        assertEquals(PasscodeLockout.MAX_FAILED_ATTEMPTS, storedLockout().failedAttempts)
+    }
+
+    /** Saves the new passcode only after the failed attempts are reset, also by an earlier submit. */
+    @Test
+    fun givenSlowLockoutSaves_whenPasscodeIsUpdated_thenItIsSavedAfterAttemptsAreReset() = runTest(testDispatcher) {
+        repository = SlowLockoutSaveRepository(repository, saveDurations = listOf(2.seconds, 1.seconds))
+        val viewModel = createViewModel()
+        viewModel.submit(oldPasscode = WRONG_PASSCODE)
+        viewModel.submit(oldPasscode = PASSCODE, confirmPasscode = WRONG_PASSCODE)
+
+        viewModel.submit(oldPasscode = PASSCODE)
+
+        assertEquals(PASSCODE, repository.passcode.first())
+
+        advanceTimeBy(3.seconds)
+        runCurrent()
+
+        assertIs<PasscodeState.DialogState.Shown>(viewModel.stateFlow.value.dialogState)
+        assertEquals(NEW_PASSCODE, repository.passcode.first())
+        assertEquals(PasscodeLockout.NONE, storedLockout())
+    }
+
     private suspend fun createViewModel(): UpdatePasscodeViewModel {
         repository.setPasscode(PASSCODE)
         return UpdatePasscodeViewModel(repository, clock).also {
@@ -220,5 +262,18 @@ internal class UpdatePasscodeViewModelTest {
         const val WRONG_PASSCODE = "0000"
         const val NEW_PASSCODE = "5678"
         val START = Instant.fromEpochMilliseconds(1_700_000_000_000)
+    }
+}
+
+/** Repository whose lockout saves take the given [saveDurations], in the order they are made. */
+private class SlowLockoutSaveRepository(
+    private val delegate: UserPreferencesRepository,
+    saveDurations: List<Duration>,
+) : UserPreferencesRepository by delegate {
+    private val saveDurations = ArrayDeque(saveDurations)
+
+    override suspend fun setPasscodeLockout(passcodeLockout: PasscodeLockout) {
+        delay(saveDurations.removeFirstOrNull() ?: Duration.ZERO)
+        delegate.setPasscodeLockout(passcodeLockout)
     }
 }

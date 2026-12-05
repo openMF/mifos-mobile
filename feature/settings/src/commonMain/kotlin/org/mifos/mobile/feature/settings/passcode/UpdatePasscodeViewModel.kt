@@ -55,6 +55,9 @@ internal class UpdatePasscodeViewModel(
     /** Latest lockout state, updated as soon as a wrong old passcode is submitted. */
     private var passcodeLockout = PasscodeLockout.NONE
 
+    /** Saves the latest lockout state, once all earlier ones are saved. */
+    private var lockoutSaveJob: Job? = null
+
     init {
         // Observes the current passcode from the repository and updates the state.
         viewModelScope.launch {
@@ -66,8 +69,9 @@ internal class UpdatePasscodeViewModel(
         // Observes the persisted lockout and counts it down so the UI can show the remaining time.
         viewModelScope.launch {
             userPreferencesRepository.passcodeLockout.collectLatest { lockout ->
-                passcodeLockout = lockout
-                lockout.countdown(clock).collect { remaining ->
+                // Until the lockout set here is saved, the stored one can be older.
+                if (lockoutSaveJob?.isActive != true) passcodeLockout = lockout
+                passcodeLockout.countdown(clock).collect { remaining ->
                     mutableStateFlow.update { it.copy(remainingLockout = remaining) }
                 }
             }
@@ -161,12 +165,23 @@ internal class UpdatePasscodeViewModel(
 
         val now = clock.now()
         val lockout = passcodeLockout.afterFailedAttempt(now)
-        passcodeLockout = lockout
+        updateLockout(lockout)
         mutableStateFlow.update { it.copy(remainingLockout = lockout.remainingLockout(now)) }
-        viewModelScope.launch {
+        return Res.string.feature_settings_passcode_old_passcode_error
+    }
+
+    /**
+     * Applies [lockout] right away and saves it after all earlier lockout states, so that a
+     * slower earlier save can never overwrite it.
+     * @param lockout The new lockout state.
+     */
+    private fun updateLockout(lockout: PasscodeLockout) {
+        passcodeLockout = lockout
+        val previousSave = lockoutSaveJob
+        lockoutSaveJob = viewModelScope.launch {
+            previousSave?.join()
             userPreferencesRepository.setPasscodeLockout(lockout)
         }
-        return Res.string.feature_settings_passcode_old_passcode_error
     }
 
     /**
@@ -313,15 +328,9 @@ internal class UpdatePasscodeViewModel(
 
     /**
      * Clears any failed attempts, as the old passcode was entered correctly.
-     * @return The job saving the cleared lockout, or null if there were no failed attempts.
      */
-    private fun clearFailedAttempts(): Job? {
-        if (passcodeLockout == PasscodeLockout.NONE) return null
-
-        passcodeLockout = PasscodeLockout.NONE
-        return viewModelScope.launch {
-            userPreferencesRepository.setPasscodeLockout(PasscodeLockout.NONE)
-        }
+    private fun clearFailedAttempts() {
+        if (passcodeLockout != PasscodeLockout.NONE) updateLockout(PasscodeLockout.NONE)
     }
 
     /**
@@ -332,10 +341,11 @@ internal class UpdatePasscodeViewModel(
         mutableStateFlow.update {
             it.copy(dialogState = PasscodeState.DialogState.Loading)
         }
-        val clearingFailedAttempts = clearFailedAttempts()
+        clearFailedAttempts()
         viewModelScope.launch {
-            // Both rewrite the whole app settings, so they are saved one after the other.
-            clearingFailedAttempts?.join()
+            // Both rewrite the whole app settings, so the passcode is saved after every lockout
+            // change, including a reset from an earlier submit.
+            lockoutSaveJob?.join()
             userPreferencesRepository.setPasscode(
                 state.newPasscode,
             )

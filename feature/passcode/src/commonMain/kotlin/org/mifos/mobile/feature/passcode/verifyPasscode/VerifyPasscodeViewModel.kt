@@ -10,6 +10,7 @@
 package org.mifos.mobile.feature.passcode.verifyPasscode
 
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -45,6 +46,9 @@ internal class VerifyPasscodeViewModel(
     /** Latest lockout state, updated as soon as a wrong passcode is entered. */
     private var passcodeLockout = PasscodeLockout.NONE
 
+    /** Saves the latest lockout state, once all earlier ones are saved. */
+    private var lockoutSaveJob: Job? = null
+
     init {
         // Collect the stored passcode from preferences and update the state
         viewModelScope.launch {
@@ -58,8 +62,9 @@ internal class VerifyPasscodeViewModel(
         // Collect the persisted lockout and count it down so the UI can show the remaining time
         viewModelScope.launch {
             userPreferencesRepository.passcodeLockout.collectLatest { lockout ->
-                passcodeLockout = lockout
-                lockout.countdown(clock).collect { remaining ->
+                // Until the lockout set here is saved, the stored one can be older
+                if (lockoutSaveJob?.isActive != true) passcodeLockout = lockout
+                passcodeLockout.countdown(clock).collect { remaining ->
                     mutableStateFlow.update { it.copy(remainingLockout = remaining) }
                 }
             }
@@ -121,12 +126,10 @@ internal class VerifyPasscodeViewModel(
             val confirm = passcodeBuilder.toString()
 
             if (confirm == state.storedPasscode) {
-                val hadFailedAttempts = passcodeLockout != PasscodeLockout.NONE
-                passcodeLockout = PasscodeLockout.NONE
+                if (passcodeLockout != PasscodeLockout.NONE) updateLockout(PasscodeLockout.NONE)
                 viewModelScope.launch {
-                    if (hadFailedAttempts) {
-                        userPreferencesRepository.setPasscodeLockout(PasscodeLockout.NONE)
-                    }
+                    // Report success only once the cleared lockout is saved
+                    lockoutSaveJob?.join()
                     navigator.emit(AuthResult(true))
                     sendEvent(VerifyPasscodeEvent.PasscodeAccepted)
                 }
@@ -134,10 +137,7 @@ internal class VerifyPasscodeViewModel(
                 passcodeBuilder.clear()
                 val now = clock.now()
                 val lockout = passcodeLockout.afterFailedAttempt(now)
-                passcodeLockout = lockout
-                viewModelScope.launch {
-                    userPreferencesRepository.setPasscodeLockout(lockout)
-                }
+                updateLockout(lockout)
                 mutableStateFlow.update {
                     it.copy(
                         passcode = "",
@@ -147,6 +147,21 @@ internal class VerifyPasscodeViewModel(
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Applies [lockout] right away and saves it after all earlier lockout states, so that a
+     * slower earlier save can never overwrite it.
+     *
+     * @param lockout The new lockout state.
+     */
+    private fun updateLockout(lockout: PasscodeLockout) {
+        passcodeLockout = lockout
+        val previousSave = lockoutSaveJob
+        lockoutSaveJob = viewModelScope.launch {
+            previousSave?.join()
+            userPreferencesRepository.setPasscodeLockout(lockout)
         }
     }
 
