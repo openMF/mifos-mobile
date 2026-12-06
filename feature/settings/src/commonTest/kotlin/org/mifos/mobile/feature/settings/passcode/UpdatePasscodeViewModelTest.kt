@@ -217,6 +217,24 @@ internal class UpdatePasscodeViewModelTest {
         assertEquals(PasscodeLockout.MAX_FAILED_ATTEMPTS, storedLockout().failedAttempts)
     }
 
+    /** Counts the lockout down and ends it on time, even while it is still being saved. */
+    @Test
+    fun givenSlowLockoutSave_whenLimitIsReached_thenLockoutEndsOnTime() = runTest(testDispatcher) {
+        repository = SlowLockoutSaveRepository(repository, saveDurations = listOf(1.hours))
+        val viewModel = createViewModel()
+        repeat(PasscodeLockout.MAX_FAILED_ATTEMPTS) { viewModel.submit(oldPasscode = WRONG_PASSCODE) }
+
+        advanceTimeBy(10.seconds)
+        runCurrent()
+        assertEquals(20.seconds, viewModel.stateFlow.value.remainingLockout)
+
+        advanceTimeBy(20.seconds)
+        runCurrent()
+        assertFalse(viewModel.stateFlow.value.isLockedOut)
+        // None of the wrong old passcodes is saved yet.
+        assertEquals(PasscodeLockout.NONE, storedLockout())
+    }
+
     /** Saves the new passcode only after the failed attempts are reset, also by an earlier submit. */
     @Test
     fun givenSlowLockoutSaves_whenPasscodeIsUpdated_thenItIsSavedAfterAttemptsAreReset() = runTest(testDispatcher) {

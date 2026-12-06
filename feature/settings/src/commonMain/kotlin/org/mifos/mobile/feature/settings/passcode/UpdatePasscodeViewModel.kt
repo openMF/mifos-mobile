@@ -12,6 +12,7 @@ package org.mifos.mobile.feature.settings.passcode
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -53,7 +54,7 @@ internal class UpdatePasscodeViewModel(
     ) {
 
     /** Latest lockout state, updated as soon as a wrong old passcode is submitted. */
-    private var passcodeLockout = PasscodeLockout.NONE
+    private val passcodeLockout = MutableStateFlow(PasscodeLockout.NONE)
 
     /** Saves the latest lockout state, once all earlier ones are saved. */
     private var lockoutSaveJob: Job? = null
@@ -66,12 +67,19 @@ internal class UpdatePasscodeViewModel(
             }
         }
 
-        // Observes the persisted lockout and counts it down so the UI can show the remaining time.
+        // Observes the persisted lockout, e.g. one applied before the screen was opened.
         viewModelScope.launch {
-            userPreferencesRepository.passcodeLockout.collectLatest { lockout ->
+            userPreferencesRepository.passcodeLockout.collect { lockout ->
                 // Until the lockout set here is saved, the stored one can be older.
-                if (lockoutSaveJob?.isActive != true) passcodeLockout = lockout
-                passcodeLockout.countdown(clock).collect { remaining ->
+                if (lockoutSaveJob?.isActive != true) passcodeLockout.value = lockout
+            }
+        }
+
+        // Counts down the latest lockout so the UI can show the remaining time, also while it is
+        // still being saved.
+        viewModelScope.launch {
+            passcodeLockout.collectLatest { lockout ->
+                lockout.countdown(clock).collect { remaining ->
                     mutableStateFlow.update { it.copy(remainingLockout = remaining) }
                 }
             }
@@ -164,7 +172,7 @@ internal class UpdatePasscodeViewModel(
         if (passcode == state.currentPasscode) return null
 
         val now = clock.now()
-        val lockout = passcodeLockout.afterFailedAttempt(now)
+        val lockout = passcodeLockout.value.afterFailedAttempt(now)
         updateLockout(lockout)
         mutableStateFlow.update { it.copy(remainingLockout = lockout.remainingLockout(now)) }
         return Res.string.feature_settings_passcode_old_passcode_error
@@ -176,7 +184,7 @@ internal class UpdatePasscodeViewModel(
      * @param lockout The new lockout state.
      */
     private fun updateLockout(lockout: PasscodeLockout) {
-        passcodeLockout = lockout
+        passcodeLockout.value = lockout
         val previousSave = lockoutSaveJob
         lockoutSaveJob = viewModelScope.launch {
             previousSave?.join()
@@ -330,7 +338,7 @@ internal class UpdatePasscodeViewModel(
      * Clears any failed attempts, as the old passcode was entered correctly.
      */
     private fun clearFailedAttempts() {
-        if (passcodeLockout != PasscodeLockout.NONE) updateLockout(PasscodeLockout.NONE)
+        if (passcodeLockout.value != PasscodeLockout.NONE) updateLockout(PasscodeLockout.NONE)
     }
 
     /**
