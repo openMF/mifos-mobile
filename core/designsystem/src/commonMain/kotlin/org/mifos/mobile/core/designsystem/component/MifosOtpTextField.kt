@@ -74,7 +74,6 @@ fun MifosOtpTextField(
                     } else {
                         onOtpTextCorrectlyEntered.invoke()
                     }
-                    println("OTP: $otpText and $isError")
                 },
             ),
             keyboardOptions = KeyboardOptions.Default.copy(
