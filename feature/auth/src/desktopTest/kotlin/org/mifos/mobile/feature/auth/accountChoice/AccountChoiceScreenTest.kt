@@ -53,7 +53,7 @@ private fun WithNavHostOwner(content: @Composable () -> Unit) {
 }
 
 private const val PREVIOUS_SCREEN = "Previous screen"
-private const val QUESTION = "Do you already have an active account on Mifos?"
+private const val QUESTION = "Already have an account?"
 
 @OptIn(ExperimentalTestApi::class)
 internal class AccountChoiceScreenTest {
@@ -105,8 +105,8 @@ internal class AccountChoiceScreenTest {
     fun questionAndBothAnswersAreDisplayed() = runComposeUiTest {
         setContent { AccountChoiceScreen(onExistingCustomer = {}, onNewCustomer = {}) }
 
-        onNodeWithText("You have an account.").assertIsDisplayed()
         onNodeWithText(QUESTION).assertIsDisplayed()
+        onNodeWithText("Choose Yes if you have an active account with your financial institution.").assertIsDisplayed()
         onNodeWithText("Yes").assertIsDisplayed()
         onNodeWithText("No").assertIsDisplayed()
     }

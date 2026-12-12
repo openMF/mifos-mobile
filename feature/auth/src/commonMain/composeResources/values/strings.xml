@@ -207,6 +207,5 @@
     <string name="feature_privacy_notice_decline">Decline</string>
 
     <!-- Account Choice Strings -->
-    <string name="feature_signup_account_choice_title">You have an account.</string>
-    <string name="feature_signup_account_choice_subtitle">Do you already have an active account on Mifos?</string>
+    <string name="feature_signup_account_choice_subtitle">Choose %1$s if you have an active account with your financial institution.</string>
 </resources>

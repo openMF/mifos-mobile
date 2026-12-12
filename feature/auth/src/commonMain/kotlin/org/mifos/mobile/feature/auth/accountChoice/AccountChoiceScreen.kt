@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import mifos_mobile.feature.auth.generated.resources.Res
 import mifos_mobile.feature.auth.generated.resources.feature_signup_account_choice_subtitle
-import mifos_mobile.feature.auth.generated.resources.feature_signup_account_choice_title
+import mifos_mobile.feature.auth.generated.resources.feature_signup_already_have_an_account
 import mifos_mobile.feature.auth.generated.resources.no
 import mifos_mobile.feature.auth.generated.resources.yes
 import org.jetbrains.compose.resources.stringResource
@@ -49,6 +49,8 @@ internal fun AccountChoiceScreen(
     onNewCustomer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val yesLabel = stringResource(Res.string.yes)
+
     MifosScaffold(
         modifier = modifier,
         bottomBar = {
@@ -71,31 +73,33 @@ internal fun AccountChoiceScreen(
 
             Spacer(modifier = Modifier.height(KptTheme.spacing.sm))
 
-            Text(
-                text = stringResource(Res.string.feature_signup_account_choice_title),
-                style = MifosTypography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(KptTheme.spacing.xs)) {
+                Text(
+                    text = stringResource(Res.string.feature_signup_already_have_an_account),
+                    style = MifosTypography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
+                )
 
-            Text(
-                text = stringResource(Res.string.feature_signup_account_choice_subtitle),
-                style = MifosTypography.bodyMedium,
-                color = KptTheme.colorScheme.secondary,
-            )
+                Text(
+                    text = stringResource(Res.string.feature_signup_account_choice_subtitle, yesLabel),
+                    style = MifosTypography.bodyMedium,
+                    color = KptTheme.colorScheme.secondary,
+                )
+            }
 
             Spacer(modifier = Modifier.height(KptTheme.spacing.md))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(KptTheme.spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(KptTheme.spacing.sm),
             ) {
                 MifosButton(
                     onClick = onExistingCustomer,
                     modifier = Modifier.weight(1f),
                     shape = KptTheme.shapes.medium,
                 ) {
-                    Text(text = stringResource(Res.string.yes))
+                    Text(text = yesLabel)
                 }
 
                 MifosButton(
