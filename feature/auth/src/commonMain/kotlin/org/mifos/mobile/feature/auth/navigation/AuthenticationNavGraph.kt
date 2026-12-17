@@ -18,6 +18,7 @@ import androidx.navigation.NavOptions
 import androidx.navigation.compose.navigation
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.mifos.mobile.feature.auth.accountChoice.accountChoiceDestination
 import org.mifos.mobile.feature.auth.login.LoginRoute
 import org.mifos.mobile.feature.auth.login.loginDestination
 import org.mifos.mobile.feature.auth.login.navigateToLoginScreen
@@ -85,6 +86,11 @@ fun NavGraphBuilder.authenticationNavGraph(
         privacyNoticeDestination(
             onAcceptClick = {},
             onDeclineClick = navController::navigateToLoginScreen,
+        )
+
+        accountChoiceDestination(
+            onExistingCustomer = {},
+            onNewCustomer = {},
         )
     }
 }
