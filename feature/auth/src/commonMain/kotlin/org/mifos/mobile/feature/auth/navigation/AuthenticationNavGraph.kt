@@ -88,12 +88,8 @@ fun NavGraphBuilder.authenticationNavGraph(
             onDeclineClick = navController::navigateToLoginScreen,
         )
 
-        // Not reachable yet: the sign-up password screen (MM-597) will navigate here
-        // through navigateToAccountChoiceScreen().
         accountChoiceDestination(
-            // TODO MM-599: navigate to the account number screen for existing customers.
             onExistingCustomer = {},
-            // TODO MM-601: navigate to the personal details screen for new customers.
             onNewCustomer = {},
         )
     }
