@@ -18,6 +18,7 @@ import org.mifos.mobile.core.common.StringProvider
 import org.mifos.mobile.core.data.repository.PocketRepository
 import org.mifos.mobile.core.datastore.UserPreferencesRepository
 import org.mifos.mobile.core.datastore.model.AppSettings
+import org.mifos.mobile.core.datastore.model.PasscodeLockout
 import org.mifos.mobile.core.datastore.model.TimeBasedTheme
 import org.mifos.mobile.core.datastore.model.UserData
 import org.mifos.mobile.core.model.LanguageConfig
@@ -131,6 +132,7 @@ internal class FakeUserPreferencesRepository(
     override val observeTimeBasedThemeConfig = flowOf(AppSettings.DEFAULT.timeBasedTheme)
     override val observeDynamicColorPreference = flowOf(false)
     override val passcode = flowOf("")
+    override val passcodeLockout = flowOf(PasscodeLockout.NONE)
     override var selectedServices: Set<String>? = null
 
     override suspend fun updateToken(password: String): DataState<Unit> = DataState.Success(Unit)
@@ -150,6 +152,7 @@ internal class FakeUserPreferencesRepository(
     override suspend fun setIsAuthenticated(isAuthenticated: Boolean) = Unit
     override suspend fun setIsUnlocked(isUnlocked: Boolean) = Unit
     override suspend fun setPasscode(passcode: String) = Unit
+    override suspend fun setPasscodeLockout(passcodeLockout: PasscodeLockout) = Unit
     override suspend fun setShowOnboarding(showOnboarding: Boolean) = Unit
     override suspend fun setFirstTimeState(firstTimeState: Boolean) = Unit
     override suspend fun setLanguage(language: LanguageConfig) = Unit

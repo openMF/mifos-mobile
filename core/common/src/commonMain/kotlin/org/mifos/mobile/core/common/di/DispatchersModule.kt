@@ -19,9 +19,14 @@ import org.koin.dsl.module
 import org.mifos.mobile.core.common.DefaultStringProvider
 import org.mifos.mobile.core.common.MifosDispatchers
 import org.mifos.mobile.core.common.StringProvider
+import kotlin.time.Clock
 
 val stringProviderModule = module {
     single<StringProvider> { DefaultStringProvider() }
+}
+
+val clockModule = module {
+    single<Clock> { Clock.System }
 }
 
 val DispatchersModule = module {

@@ -146,6 +146,7 @@
     <string name="feature_settings_passcode_invalid_error">Passcode shouldn't contain any character.</string>
     <string name="feature_settings_passcode_confirm_error">New and confirm passcode must be same.</string>
     <string name="feature_settings_passcode_old_passcode_error">Old passcode must be valid.</string>
+    <string name="feature_settings_passcode_locked_out">Too many failed attempts. Try again in %1$s.</string>
     <string name="feature_settings_passcode_updated_successfully">Passcode updated successfully.</string>
     <string name="feature_settings_passcode_updated_message">You need to enter the new passcode to use the services of the app.</string>
     <string name="feature_settings_next">Next</string>

@@ -23,4 +23,5 @@
 
     <string name="feature_passcode_authenticate">Ingresa el PIN de autenticación</string>
     <string name="feature_passcode_authenticate_tip">Confirma que eres tú ingresando tu PIN de autenticación de 4 dígitos para completar tu acción</string>
+    <string name="feature_passcode_locked_out">Demasiados intentos fallidos. Inténtelo de nuevo en %1$s.</string>
 </resources>
