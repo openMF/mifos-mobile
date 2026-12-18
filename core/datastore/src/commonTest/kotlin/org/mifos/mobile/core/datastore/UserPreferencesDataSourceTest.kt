@@ -10,9 +10,14 @@
 package org.mifos.mobile.core.datastore
 
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.mifos.mobile.core.datastore.model.AppSettings
 import org.mifos.mobile.core.datastore.model.PasscodeLockout
+import org.mifos.mobile.core.model.MifosThemeConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -46,5 +51,39 @@ class UserPreferencesDataSourceTest {
 
         assertEquals("1234", upgraded.settingsInfo.value.passcode)
         assertEquals(PasscodeLockout.NONE, upgraded.settingsInfo.value.passcodeLockout)
+    }
+
+    /** Keeps the lockout and every other change when the app settings are written concurrently. */
+    @Test
+    fun givenConcurrentSettingsWrites_whenAllAreDone_thenNoChangeIsLost() = runTest {
+        val lockout = PasscodeLockout(failedAttempts = 3, lockedUntilEpochMillis = 1_700_000_030_000)
+        val expected = AppSettings.DEFAULT.copy(
+            passcode = "1234",
+            appTheme = MifosThemeConfig.DARK,
+            gcmToken = "token",
+            isUnlocked = true,
+            failedPasscodeAttempts = lockout.failedAttempts,
+            passcodeLockedUntilEpochMillis = lockout.lockedUntilEpochMillis,
+        )
+
+        repeat(CONCURRENT_WRITE_ROUNDS) {
+            val storedSettings = MapSettings()
+            val dataSource = UserPreferencesDataSource(storedSettings, Dispatchers.Default)
+
+            coroutineScope {
+                launch { dataSource.setPasscodeLockout(lockout) }
+                launch { dataSource.setPasscode("1234") }
+                launch { dataSource.updateTheme(MifosThemeConfig.DARK) }
+                launch { dataSource.saveGcmToken("token") }
+                launch { dataSource.setIsUnlocked(true) }
+            }
+
+            assertEquals(expected, dataSource.settingsInfo.value)
+            assertEquals(expected, UserPreferencesDataSource(storedSettings, Dispatchers.Default).settingsInfo.value)
+        }
+    }
+
+    private companion object {
+        const val CONCURRENT_WRITE_ROUNDS = 100
     }
 }

@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import okio.ByteString.Companion.encodeUtf8
@@ -62,6 +64,9 @@ class UserPreferencesDataSource(
         ),
     )
 
+    /** Allows only one write of the app settings at a time, see [writeSettings]. */
+    private val settingsMutex = Mutex()
+
     val token = _userInfo.map {
         it.base64EncodedAuthenticationKey
     }
@@ -93,7 +98,7 @@ class UserPreferencesDataSource(
         get() = _settingsInfo.map { it.timeBasedTheme }
 
     suspend fun updateSettingsInfo(appSettings: AppSettings) {
-        withContext(dispatcher) {
+        writeSettings {
             settings.putSettingsPreference(appSettings)
             _settingsInfo.value = appSettings
         }
@@ -139,7 +144,7 @@ class UserPreferencesDataSource(
     }
 
     suspend fun updateTheme(theme: MifosThemeConfig) {
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(appTheme = theme)
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
@@ -147,7 +152,7 @@ class UserPreferencesDataSource(
     }
 
     suspend fun updateTimeBasedTheme(timeBasedTheme: TimeBasedTheme) {
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(timeBasedTheme = timeBasedTheme)
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
@@ -163,7 +168,7 @@ class UserPreferencesDataSource(
     }
 
     suspend fun clearInfo() {
-        withContext(dispatcher) {
+        writeSettings {
             settings.putUserPreference(UserData.DEFAULT)
             _userInfo.value = UserData.DEFAULT
             val cleared = settings.getSettingsPreference().copy(
@@ -175,7 +180,7 @@ class UserPreferencesDataSource(
     }
 
     suspend fun setSentTokenToServer(sent: Boolean) {
-        withContext(dispatcher) {
+        writeSettings {
             val updatedSettings = _settingsInfo.value.copy(sentTokenToServer = sent)
             settings.putSettingsPreference(updatedSettings)
             _settingsInfo.value = updatedSettings
@@ -187,7 +192,7 @@ class UserPreferencesDataSource(
     }
 
     suspend fun saveGcmToken(token: String?) {
-        withContext(dispatcher) {
+        writeSettings {
             val updatedSettings = _settingsInfo.value.copy(gcmToken = token)
             settings.putSettingsPreference(updatedSettings)
             _settingsInfo.value = updatedSettings
@@ -199,49 +204,49 @@ class UserPreferencesDataSource(
     }
 
     suspend fun setLanguage(language: LanguageConfig) =
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(language = language)
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
         }
 
     suspend fun setShowOnboarding(showOnboarding: Boolean) =
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(showOnboarding = showOnboarding)
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
         }
 
     suspend fun setFirstTimeState(firstTimeState: Boolean) =
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(firstTimeState = firstTimeState)
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
         }
 
     suspend fun setIsAuthenticated(isAuthenticated: Boolean) =
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(isAuthenticated = isAuthenticated)
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
         }
 
     suspend fun setIsUnlocked(isUnlocked: Boolean) =
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(isUnlocked = isUnlocked)
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
         }
 
     suspend fun setPasscode(passcode: String) =
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(passcode = passcode)
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
         }
 
     suspend fun setPasscodeLockout(passcodeLockout: PasscodeLockout) =
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(
                 failedPasscodeAttempts = passcodeLockout.failedAttempts,
                 passcodeLockedUntilEpochMillis = passcodeLockout.lockedUntilEpochMillis,
@@ -251,7 +256,7 @@ class UserPreferencesDataSource(
         }
 
     suspend fun setSelectedServices(selectedServices: Set<String>?) =
-        withContext(dispatcher) {
+        writeSettings {
             val newPreference = settings.getSettingsPreference().copy(selectedServices = selectedServices ?: emptySet())
             settings.putSettingsPreference(newPreference)
             _settingsInfo.value = newPreference
@@ -275,6 +280,19 @@ class UserPreferencesDataSource(
             emptySet()
         } else {
             directString.split(",").filter { it.isNotBlank() }.toSet()
+        }
+    }
+
+    /**
+     * Runs [write] on the [dispatcher] while no other write of the app settings runs.
+     *
+     * Most writes read the settings, change some of them and store all of them again. Running two
+     * of them at the same time could store an outdated copy and undo the other one, e.g. a failed
+     * passcode attempt recorded in the meantime.
+     */
+    private suspend fun writeSettings(write: () -> Unit) {
+        withContext(dispatcher) {
+            settingsMutex.withLock { write() }
         }
     }
 
