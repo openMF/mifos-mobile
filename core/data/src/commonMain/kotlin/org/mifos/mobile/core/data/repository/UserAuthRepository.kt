@@ -23,6 +23,8 @@ interface UserAuthRepository {
 
     suspend fun verifyUser(authenticationToken: String?, requestId: String?): DataState<String>
 
+    suspend fun confirmClientUser(externalAuthenticationToken: String): DataState<String>
+
     suspend fun updateAccountPassword(
         newPassword: String,
         confirmPassword: String,

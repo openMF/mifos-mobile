@@ -12,6 +12,7 @@ package org.mifos.mobile.core.network.services
 import de.jensklingenberg.ktorfit.http.Body
 import de.jensklingenberg.ktorfit.http.POST
 import io.ktor.client.statement.HttpResponse
+import org.mifos.mobile.core.network.dto.payloads.ConfirmClientUserPayloadDto
 import org.mifos.mobile.core.network.dto.payloads.RegisterPayloadDto
 import org.mifos.mobile.core.network.dto.payloads.UserVerifyPayloadDto
 import org.mifos.mobile.core.network.utils.ApiEndPoints
@@ -22,4 +23,7 @@ interface RegistrationService {
 
     @POST(ApiEndPoints.REGISTRATION + "/user")
     suspend fun verifyUser(@Body userVerify: UserVerifyPayloadDto?): HttpResponse
+
+    @POST(ApiEndPoints.REGISTRATION + "/client-user/confirm")
+    suspend fun confirmClientUser(@Body payload: ConfirmClientUserPayloadDto): HttpResponse
 }
