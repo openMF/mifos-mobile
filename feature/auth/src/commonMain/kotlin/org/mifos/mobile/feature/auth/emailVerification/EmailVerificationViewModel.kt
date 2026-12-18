@@ -38,7 +38,7 @@ internal class EmailVerificationViewModel(
     private var validationJob: Job? = null
 
     init {
-        val route = savedStateHandle.toRoute<EmailVerificationRoute>()
+        val route = savedStateHandle.toRoute<EmailVerificationNavigation>()
         mutableStateFlow.update {
             it.copy(email = route.email.orEmpty())
         }
@@ -98,7 +98,7 @@ internal class EmailVerificationViewModel(
             )
         }
 
-        if (error == null) {
+        if (error == null && !state.showOverlay) {
             verifyEmailCode(trimmedCode)
         }
     }

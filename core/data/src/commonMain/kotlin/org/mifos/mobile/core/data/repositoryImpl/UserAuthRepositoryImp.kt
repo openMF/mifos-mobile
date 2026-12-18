@@ -12,6 +12,7 @@ package org.mifos.mobile.core.data.repositoryImpl
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
@@ -113,7 +114,11 @@ class UserAuthRepositoryImp(
         return withContext(ioDispatcher) {
             try {
                 val response = dataManager.registrationApi.confirmClientUser(payload)
-                DataState.Success(response.bodyAsText())
+                if (response.status.isSuccess()) {
+                    DataState.Success(response.bodyAsText())
+                } else {
+                    DataState.Error(Exception(extractErrorMessage(response)), null)
+                }
             } catch (e: ClientRequestException) {
                 val errorMessage = extractErrorMessage(e.response)
                 DataState.Error(Exception(errorMessage), null)

@@ -7,8 +7,6 @@
  *
  * See https://github.com/openMF/mobile-mobile/blob/master/LICENSE.md
  */
-@file:Suppress("MatchingDeclarationName")
-
 package org.mifos.mobile.feature.auth.emailVerification
 
 import androidx.navigation.NavController
@@ -18,7 +16,7 @@ import kotlinx.serialization.Serializable
 import org.mifos.mobile.core.ui.composableWithStayTransitions
 
 @Serializable
-data class EmailVerificationRoute(
+data class EmailVerificationNavigation(
     val email: String? = null,
 )
 
@@ -26,14 +24,14 @@ fun NavController.navigateToEmailVerificationScreen(
     email: String? = null,
     navOptions: NavOptions? = null,
 ) {
-    this.navigate(EmailVerificationRoute(email = email), navOptions)
+    this.navigate(EmailVerificationNavigation(email = email), navOptions)
 }
 
 fun NavGraphBuilder.emailVerificationDestination(
     navigateToChangeEmail: () -> Unit,
     navigateToNextScreen: () -> Unit,
 ) {
-    composableWithStayTransitions<EmailVerificationRoute> {
+    composableWithStayTransitions<EmailVerificationNavigation> {
         EmailVerificationScreen(
             navigateToChangeEmail = navigateToChangeEmail,
             navigateToNextScreen = navigateToNextScreen,
