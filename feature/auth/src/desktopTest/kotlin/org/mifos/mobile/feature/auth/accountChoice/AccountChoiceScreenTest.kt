@@ -86,7 +86,7 @@ internal class AccountChoiceScreenTest {
 
         setContent {
             WithNavHostOwner {
-                NavHost(navController = rememberNavController(), startDestination = AccountChoiceRoute) {
+                NavHost(navController = rememberNavController(), startDestination = AccountChoiceNavigation) {
                     accountChoiceDestination(
                         onExistingCustomer = { answers += "existing" },
                         onNewCustomer = { answers += "new" },

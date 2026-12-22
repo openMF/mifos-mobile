@@ -7,8 +7,6 @@
  *
  * See https://github.com/openMF/mobile-mobile/blob/master/LICENSE.md
  */
-@file:Suppress("MatchingDeclarationName")
-
 package org.mifos.mobile.feature.auth.accountChoice
 
 import androidx.navigation.NavController
@@ -18,17 +16,17 @@ import kotlinx.serialization.Serializable
 import org.mifos.mobile.core.ui.composableWithStayTransitions
 
 @Serializable
-data object AccountChoiceRoute
+data object AccountChoiceNavigation
 
 fun NavController.navigateToAccountChoiceScreen(navOptions: NavOptions? = null) {
-    this.navigate(route = AccountChoiceRoute, navOptions = navOptions)
+    this.navigate(route = AccountChoiceNavigation, navOptions = navOptions)
 }
 
 fun NavGraphBuilder.accountChoiceDestination(
     onExistingCustomer: () -> Unit,
     onNewCustomer: () -> Unit,
 ) {
-    composableWithStayTransitions<AccountChoiceRoute> {
+    composableWithStayTransitions<AccountChoiceNavigation> {
         AccountChoiceScreen(
             onExistingCustomer = onExistingCustomer,
             onNewCustomer = onNewCustomer,
