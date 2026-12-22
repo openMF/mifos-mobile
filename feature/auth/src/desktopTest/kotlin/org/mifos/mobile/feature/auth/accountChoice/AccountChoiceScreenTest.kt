@@ -36,7 +36,6 @@ import kotlin.test.assertEquals
 @Serializable
 internal data object PreviousRoute
 
-/** Supplies the lifecycle and view model store a NavHost needs, which the UI test host lacks. */
 private class TestNavHostOwner : LifecycleOwner, ViewModelStoreOwner {
     override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
     override val viewModelStore = ViewModelStore()
