@@ -143,6 +143,7 @@
     <string name="feature_settings_passcode_invalid_error">El código de acceso no debe contener ningún carácter.</string>
     <string name="feature_settings_passcode_confirm_error">El código de acceso nuevo y el de confirmación deben ser los mismos.</string>
     <string name="feature_settings_passcode_old_passcode_error">La contraseña anterior debe ser válida.</string>
+    <string name="feature_settings_passcode_locked_out">Demasiados intentos fallidos. Inténtelo de nuevo en %1$s.</string>
     <string name="feature_settings_passcode_updated_successfully">Código de acceso actualizado exitosamente.</string>
     <string name="feature_settings_passcode_updated_message">Debes ingresar la nueva contraseña para utilizar los servicios de la aplicación.</string>
     <string name="feature_settings_next">Siguiente</string>

@@ -23,4 +23,5 @@
 
     <string name="feature_passcode_authenticate">Enter Authentication Code</string>
     <string name="feature_passcode_authenticate_tip">Confirm it’s you by entering your 4-digit  authentication code in order to complete your action</string>
+    <string name="feature_passcode_locked_out">Too many failed attempts. Try again in %1$s.</string>
 </resources>

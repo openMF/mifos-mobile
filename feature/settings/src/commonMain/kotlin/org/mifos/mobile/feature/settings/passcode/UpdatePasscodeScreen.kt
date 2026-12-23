@@ -30,13 +30,16 @@ import mifos_mobile.feature.settings.generated.resources.feature_settings_confir
 import mifos_mobile.feature.settings.generated.resources.feature_settings_new_passcode
 import mifos_mobile.feature.settings.generated.resources.feature_settings_next
 import mifos_mobile.feature.settings.generated.resources.feature_settings_old_passcode
+import mifos_mobile.feature.settings.generated.resources.feature_settings_passcode_locked_out
 import mifos_mobile.feature.settings.generated.resources.feature_settings_passcode_updated_message
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.mifos.mobile.core.common.utils.toCountdownText
 import org.mifos.mobile.core.designsystem.component.MifosButton
 import org.mifos.mobile.core.designsystem.component.MifosElevatedScaffold
 import org.mifos.mobile.core.designsystem.component.MifosPasswordField
 import org.mifos.mobile.core.designsystem.theme.DesignToken
+import org.mifos.mobile.core.designsystem.theme.MifosTypography
 import org.mifos.mobile.core.ui.component.MifosProgressIndicator
 import org.mifos.mobile.core.ui.component.MifosSuccessDialog
 import org.mifos.mobile.core.ui.component.SuccessDialogState
@@ -185,6 +188,19 @@ internal fun PasscodeScreenContent(
 
         Spacer(modifier = Modifier.height(DesignToken.spacing.dp24))
 
+        if (passcodeData.isLockedOut) {
+            Text(
+                text = stringResource(
+                    Res.string.feature_settings_passcode_locked_out,
+                    passcodeData.remainingLockout.toCountdownText(),
+                ),
+                style = MifosTypography.bodySmall,
+                color = KptTheme.colorScheme.error,
+            )
+
+            Spacer(modifier = Modifier.height(DesignToken.spacing.medium))
+        }
+
         MifosButton(
             text = {
                 Text(stringResource(Res.string.feature_settings_next))
@@ -193,6 +209,7 @@ internal fun PasscodeScreenContent(
                 onAction(PasscodeAction.SubmitClick)
             },
             modifier = Modifier.fillMaxWidth(),
+            enabled = !passcodeData.isLockedOut,
         )
     }
 }

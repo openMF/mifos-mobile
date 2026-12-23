@@ -33,6 +33,9 @@ kotlin{
             implementation(projects.core.common)
             implementation(projects.core.model)
         }
+        commonTest.dependencies {
+            implementation(libs.multiplatform.settings.test)
+        }
     }
 }
 

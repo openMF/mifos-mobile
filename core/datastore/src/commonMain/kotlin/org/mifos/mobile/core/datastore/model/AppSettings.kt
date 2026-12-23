@@ -30,7 +30,16 @@ data class AppSettings(
     val firstTimeState: Boolean,
     val timeBasedTheme: TimeBasedTheme,
     val selectedServices: Set<String> = emptySet(),
+    val failedPasscodeAttempts: Int = 0,
+    val passcodeLockedUntilEpochMillis: Long = 0L,
 ) {
+    /** Brute-force protection state of the passcode, see [PasscodeLockout]. */
+    val passcodeLockout: PasscodeLockout
+        get() = PasscodeLockout(
+            failedAttempts = failedPasscodeAttempts,
+            lockedUntilEpochMillis = passcodeLockedUntilEpochMillis,
+        )
+
     companion object {
         val DEFAULT = AppSettings(
             userId = "",
