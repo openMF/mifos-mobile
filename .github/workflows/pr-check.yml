@@ -86,4 +86,6 @@ jobs:
       desktop_package_name: cmp-desktop
       web_package_name:     cmp-web
       java-version:         '21'
+      macos_runner:         'macos-26'
+      xcode_version:        '26'
     secrets: inherit
