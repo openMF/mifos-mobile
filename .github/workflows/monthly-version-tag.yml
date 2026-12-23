@@ -45,22 +45,34 @@
 # ##############################################################################
 
 name: Tag Monthly Release
+run-name: "🏷️ Tag Monthly · $(date +%Y.%m)"
 
 on:
-  # Allow manual triggering of the workflow
-  workflow_dispatch:
-  # Schedule the workflow to run monthly
   schedule:
-    # Runs at 03:30 UTC on the first day of every month
-    # Cron syntax: minute hour day-of-month month day-of-week
     - cron: '30 3 1 * *'
+  workflow_dispatch:
 
 concurrency:
-  group: "monthly-release"
+  group: monthly-release
   cancel-in-progress: false
 
 jobs:
-  monthly_release:
-    name: Tag Monthly Release
-    uses: openMF/mifos-x-actionhub/.github/workflows/monthly-version-tag.yaml@v1.0.11
+  tag-and-release:
+    uses: openMF/mifos-x-actionhub/.github/workflows/tag-monthly-release-v2.yaml@v1.0.76
+    with:
+      version_strategy:      calver-month
+      starting_rung:         production
+      target_branch:         dev
+      production_rollout:    '0.10'
+      android_package_name:  cmp-android
+      ios_package_name:      cmp-ios
+      mac_package_name:      cmp-desktop
+      shared_module:         cmp-shared
+      web_package_name:      cmp-web
+      include_android:       true
+      include_ios:           true
+      include_web:           true
+      include_mac:           false
+      include_desktop_win:   false
+      include_desktop_linux: false
     secrets: inherit
