@@ -72,7 +72,7 @@ concurrency:
 
 jobs:
   tag-and-release:
-    uses: openMF/mifos-x-actionhub/.github/workflows/tag-weekly-release.yaml@v1.0.83
+    uses: openMF/mifos-x-actionhub/.github/workflows/tag-weekly-release-v2.yaml@v1.0.76
     with:
       version_strategy:      calver-week
       starting_rung:         beta

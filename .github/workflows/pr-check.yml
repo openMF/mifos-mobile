@@ -65,41 +65,19 @@
 name: PR Check
 run-name: "🔍 PR Check · #${{ github.event.pull_request.number || github.ref_name }} · ${{ github.event.pull_request.title || github.event.head_commit.message }}"
 
-# Cancel superseded runs: a newer commit on the same PR/branch cancels the older, still-running
-# PR-check instead of letting them pile up and hold scarce macOS runners ~50 min each (the
-# "runs in bunches → grabs many runners and holds them" problem the dev team flagged).
 concurrency:
   group: pr-check-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-# paths-ignore: skip the (expensive, multi-runner) platform builds when a change touches ONLY
-# documentation / markdown — none of it affects any compiled artifact. A PR that also changes code
-# still runs in full (paths-ignore skips a run only when EVERY changed path matches). The separate
-# docs-check + quality-gate workflows have their own triggers and still run on docs-only PRs.
-#
-# ⚠️ Maintainer note: if any of these PR-check contexts are marked a REQUIRED status check in branch
-# protection, a skipped run leaves that context permanently "pending" and blocks merge on a docs-only
-# PR. Only enable this where the PR-check contexts are NOT required (or pair it with a lightweight
-# "passthrough" job that reports success on the ignored paths).
 on:
   pull_request:
     branches: [main, dev]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'LICENSE'
-      - '.github/**/*.md'
   push:
     branches: [main, dev]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'LICENSE'
-      - '.github/**/*.md'
 
 jobs:
   validate:
-    uses: openMF/mifos-x-actionhub/.github/workflows/pr-check.yaml@v1.0.83
+    uses: openMF/mifos-x-actionhub/.github/workflows/pr-check-v2.yaml@v1.0.81
     with:
       platforms:            'android,ios,desktop,web'
       android_package_name: cmp-android
@@ -107,13 +85,5 @@ jobs:
       shared_module:        cmp-shared
       desktop_package_name: cmp-desktop
       web_package_name:     cmp-web
-      # iOS PR-check runs on the ABUNDANT standard macos-26 image, not the scarce custom
-      # `xcode-27` pool (KMPPT-117). The PR-check is simulator-only / debug / unsigned, so it does
-      # NOT need the iOS 27 SDK — that's an App Store UPLOAD requirement (ITMS-90725), enforced on
-      # the RELEASE lane, which stays on xcode-27. CMP references only 26.x symbols (the 27 SDK is a
-      # superset), so the 26 SDK has every symbol the build needs; this trades toolchain fidelity
-      # with release (27) for fast, non-queued PR feedback. When macos-26 is deprecated, bump both
-      # lines to the then-standard macos-27 image.
-      macos_runner:         'macos-26'
-      xcode_version:        '26'
+      java-version:         '21'
     secrets: inherit

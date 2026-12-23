@@ -58,7 +58,7 @@ concurrency:
 
 jobs:
   tag-and-release:
-    uses: openMF/mifos-x-actionhub/.github/workflows/tag-monthly-release.yaml@v1.0.83
+    uses: openMF/mifos-x-actionhub/.github/workflows/tag-monthly-release-v2.yaml@v1.0.76
     with:
       version_strategy:      calver-month
       starting_rung:         production
