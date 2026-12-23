@@ -27,6 +27,7 @@ import org.mifos.mobile.core.model.entity.User
 import org.mifos.mobile.core.model.entity.register.RegisterPayload
 import org.mifos.mobile.core.network.DataManager
 import org.mifos.mobile.core.network.dto.auth.UserDto
+import org.mifos.mobile.core.network.dto.payloads.ConfirmClientUserPayloadDto
 import org.mifos.mobile.core.network.dto.payloads.LoginPayloadDto
 import org.mifos.mobile.core.network.dto.payloads.RegisterPayloadDto
 import org.mifos.mobile.core.network.dto.payloads.UserVerifyPayloadDto
@@ -224,5 +225,48 @@ class UserAuthRepositoryImpTest {
 
             val error = assertIs<DataState.Error<String>>(result)
             assertEquals("Error occurred", error.exception.message)
+        }
+
+    @Test
+    fun testConfirmClientUser_SuccessResponseReceivedFromDataManager_ReturnsSuccess() =
+        runTest(testDispatcher) {
+            val successResponse: HttpResponse = createMockHttpResponse("OK")
+            dataManager = object : DataManager() {
+                override val registrationApi = object : BaseFakeRegistrationService() {
+                    override suspend fun confirmClientUser(payload: ConfirmClientUserPayloadDto): HttpResponse {
+                        assertEquals("636132", payload.externalAuthenticationToken)
+                        return successResponse
+                    }
+                }
+            }
+            userAuthRepositoryImp = UserAuthRepositoryImp(dataManager, testDispatcher)
+
+            val result = userAuthRepositoryImp.confirmClientUser("636132")
+
+            assertIs<DataState.Success<String>>(result)
+        }
+
+    @Test
+    fun testConfirmClientUser_ErrorResponseReceivedFromDataManager_ReturnsError() =
+        runTest(testDispatcher) {
+            dataManager = object : DataManager() {
+                override val registrationApi = object : BaseFakeRegistrationService() {
+                    override suspend fun confirmClientUser(payload: ConfirmClientUserPayloadDto): HttpResponse {
+                        throw ClientRequestException(
+                            createMockHttpResponse(
+                                "{\"defaultUserMessage\":\"Invalid token\"}",
+                                HttpStatusCode.BadRequest,
+                            ),
+                            "Invalid token",
+                        )
+                    }
+                }
+            }
+            userAuthRepositoryImp = UserAuthRepositoryImp(dataManager, testDispatcher)
+
+            val result = userAuthRepositoryImp.confirmClientUser("636132")
+
+            val error = assertIs<DataState.Error<String>>(result)
+            assertEquals("Invalid token", error.exception.message)
         }
 }

@@ -12,6 +12,7 @@ package org.mifos.mobile.core.data.repositoryImpl
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
@@ -23,6 +24,7 @@ import org.mifos.mobile.core.data.util.extractErrorMessage
 import org.mifos.mobile.core.model.entity.UpdatePasswordPayload
 import org.mifos.mobile.core.model.entity.User
 import org.mifos.mobile.core.model.entity.payload.LoginPayload
+import org.mifos.mobile.core.model.entity.register.ConfirmClientUserPayload
 import org.mifos.mobile.core.model.entity.register.RegisterPayload
 import org.mifos.mobile.core.model.entity.register.UserVerify
 import org.mifos.mobile.core.network.DataManager
@@ -91,6 +93,32 @@ class UserAuthRepositoryImp(
             try {
                 val response = dataManager.registrationApi.verifyUser(userVerify)
                 DataState.Success(response.bodyAsText())
+            } catch (e: ClientRequestException) {
+                val errorMessage = extractErrorMessage(e.response)
+                DataState.Error(Exception(errorMessage), null)
+            } catch (e: IOException) {
+                DataState.Error(Exception("Network error", e), null)
+            } catch (e: ServerResponseException) {
+                DataState.Error(Exception("Server error", e), null)
+            }
+        }
+    }
+
+    override suspend fun confirmClientUser(
+        externalAuthenticationToken: String,
+    ): DataState<String> {
+        val payload = ConfirmClientUserPayload(
+            externalAuthenticationToken = externalAuthenticationToken,
+        ).toDto()
+
+        return withContext(ioDispatcher) {
+            try {
+                val response = dataManager.registrationApi.confirmClientUser(payload)
+                if (response.status.isSuccess()) {
+                    DataState.Success(response.bodyAsText())
+                } else {
+                    DataState.Error(Exception(extractErrorMessage(response)), null)
+                }
             } catch (e: ClientRequestException) {
                 val errorMessage = extractErrorMessage(e.response)
                 DataState.Error(Exception(errorMessage), null)

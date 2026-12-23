@@ -36,6 +36,7 @@ class FakeUserAuthRepository : UserAuthRepository {
     private var loginResult: DataState<User> = DataState.Success(createDefaultUser())
     private var registerResult: DataState<String> = DataState.Success("Registration successful")
     private var verifyResult: DataState<String> = DataState.Success("Verification successful")
+    private var confirmClientUserResult: DataState<String> = DataState.Success("Confirmation successful")
     private var updatePasswordResult: DataState<String> = DataState.Success("Password updated")
 
     // Track method calls for verification
@@ -58,6 +59,10 @@ class FakeUserAuthRepository : UserAuthRepository {
         verifyResult = result
     }
 
+    fun setConfirmClientUserResult(result: DataState<String>) {
+        confirmClientUserResult = result
+    }
+
     fun setUpdatePasswordResult(result: DataState<String>) {
         updatePasswordResult = result
     }
@@ -66,6 +71,7 @@ class FakeUserAuthRepository : UserAuthRepository {
         loginResult = DataState.Success(createDefaultUser())
         registerResult = DataState.Success("Registration successful")
         verifyResult = DataState.Success("Verification successful")
+        confirmClientUserResult = DataState.Success("Confirmation successful")
         updatePasswordResult = DataState.Success("Password updated")
         loginCallCount = 0
         lastLoginUsername = null
@@ -88,6 +94,12 @@ class FakeUserAuthRepository : UserAuthRepository {
         requestId: String?,
     ): DataState<String> {
         return verifyResult
+    }
+
+    override suspend fun confirmClientUser(
+        externalAuthenticationToken: String,
+    ): DataState<String> {
+        return confirmClientUserResult
     }
 
     override suspend fun updateAccountPassword(
