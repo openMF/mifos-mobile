@@ -113,9 +113,6 @@ internal fun OnboardingPermissionsScreenContent(
             Permission.FineLocation,
             Permission.CoarseLocation,
         ),
-        onPermissionsResult = { _ ->
-            onAction(OnboardingPermissionsAction.CompletePermissionOnboarding)
-        },
     )
 
     val permissionItems = remember(multiplePermissionsState) {
