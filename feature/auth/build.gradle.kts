@@ -37,5 +37,9 @@ kotlin {
             implementation(libs.filekit.dialog.compose)
             implementation(libs.calf.permissions)
         }
+
+        desktopTest.dependencies {
+            implementation(libs.jb.composeUiTest)
+        }
     }
 }
