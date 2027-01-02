@@ -51,7 +51,7 @@
     <string name="feature_account_details_account_number">Account Number</string>
     <string name="feature_account_details_account_balance">Account Balance</string>
     <string name="feature_account_details_total_deposits">Total Deposits</string>
-    <string name="feature_account_details_last_trans">Last Transaction</string>
+    <string name="feature_account_details_last_trans">Last Transactions</string>
     <string name="feature_account_details_made_on">Made on</string>
     <string name="feature_account_details_min_required_balance">Min. Required Bal.</string>
     <string name="feature_account_details_nominal_interest_rate">Nominal Interest Rate</string>

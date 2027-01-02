@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mifos_mobile.feature.savings_account.generated.resources.Res
 import mifos_mobile.feature.savings_account.generated.resources.feature_account_action_update
+import mifos_mobile.feature.savings_account.generated.resources.feature_account_details_actions
+import mifos_mobile.feature.savings_account.generated.resources.feature_account_details_last_trans
 import mifos_mobile.feature.savings_account.generated.resources.feature_account_details_top_bar_title
 import mifos_mobile.feature.savings_account.generated.resources.feature_savings_status_label
 import org.jetbrains.compose.resources.StringResource
@@ -196,7 +198,7 @@ internal fun SavingsAccountDetailsContent(
 
                     if (state.transactionList.isNotEmpty()) {
                         AccountDetailsGrid(
-                            label = "Last Transactions",
+                            label = stringResource(Res.string.feature_account_details_last_trans),
                             details = state.transactionList,
                         )
                     }
@@ -344,7 +346,7 @@ internal fun SavingsAccountActions(
         verticalArrangement = Arrangement.spacedBy(KptTheme.spacing.md),
     ) {
         Text(
-            text = "Actions",
+            text = stringResource(Res.string.feature_account_details_actions),
             style = MifosTypography.labelLargeEmphasized,
             color = KptTheme.colorScheme.onSurface,
         )
